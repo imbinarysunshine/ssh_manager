@@ -1,0 +1,13 @@
+{% macro people_picker(id, field, mode, label, multiple) %}
+<div class="person-picker" data-person-picker data-field="{{ field }}" data-mode="{{ mode }}" data-multiple="{{ 'true' if multiple else 'false' }}">
+  <label for="{{ id }}" class="search-label">{{ label }}</label>
+  <input id="{{ id }}" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false"
+         aria-controls="{{ id }}-results" aria-describedby="{{ id }}-status" autocomplete="off"
+         placeholder="Name or email" maxlength="120">
+  <div class="person-menu" data-person-menu hidden>
+    <ul id="{{ id }}-results" role="listbox" aria-label="Matching people" data-person-options></ul>
+  </div>
+  <small id="{{ id }}-status" class="person-status" role="status">Enter at least 2 characters.</small>
+  <div class="person-selections" data-person-selections></div>
+</div>
+{% endmacro %}

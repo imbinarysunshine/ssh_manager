@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audit Log · SFTP Access</title>
+  <link rel="stylesheet" href="/static/portal.css">
+  <script defer src="/static/portal.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap top-inner">
+  <a class="brand" href="/">SFTP Access</a>
+  <nav aria-label="Main"><a href="/keys">Manage Access</a><a href="/#requests">Requests</a><a href="/#revocations">Offboarding</a><a href="/audit" aria-current="page">Audit Log</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="page-title">
+    <h1>Audit Log</h1>
+    <p>Read-only history of access requests, decisions, offboarding, and server key changes.</p>
+  </div>
+  <form class="panel audit-filters" method="get" action="/audit" aria-label="Filter audit log">
+    <label>Server<input type="search" name="server" value="{{ filters.server }}" placeholder="Name, project, or ID" maxlength="120"></label>
+    <label>Affected user<input type="search" name="user" value="{{ filters.user }}" placeholder="Name or email" maxlength="120"></label>
+    <label>Requester<input type="search" name="requester" value="{{ filters.requester }}" placeholder="Name or Okta ID" maxlength="120"></label>
+    <label>Approver<input type="search" name="approver" value="{{ filters.approver }}" placeholder="Name or Okta ID" maxlength="120"></label>
+    <div class="actions"><button type="submit">Apply filters</button><a href="/audit">Clear</a></div>
+  </form>
+  <section class="panel requests" aria-label="Audit events">
+    {% if entries %}
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Audit events table">
+    <table class="audit-table">
+      <thead><tr><th scope="col">Time (UTC)</th><th scope="col">Event</th><th scope="col">Server</th><th scope="col">Affected user</th><th scope="col">Requester</th><th scope="col">Approver</th><th scope="col">Details</th></tr></thead>
+      <tbody>
+      {% for entry in entries %}
+        <tr>
+          <td>{% if entry.time %}<time datetime="{{ entry.time|replace(' ', 'T') }}Z">{{ entry.time }}</time>{% else %}<span class="muted">Unavailable</span>{% endif %}</td>
+          <td><strong>{{ entry.action }}</strong>{% if entry.actor %}<small>{{ entry.actor }}</small>{% endif %}</td>
+          <td>{{ entry.server_name or entry.server or '—' }}{% if entry.project %}<small>{{ entry.project }}</small>{% endif %}</td>
+          <td>{{ entry.user or '—' }}{% if entry.email %}<small>{{ entry.email }}</small>{% endif %}</td>
+          <td>{{ entry.requester or '—' }}</td>
+          <td>{{ entry.approver or '—' }}</td>
+          <td class="reason">{{ entry.detail }}{% if entry.reference %}<small>{{ entry.reference }}</small>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="empty">No audit events match these filters.</p>
+    {% endif %}
+    {% if previous or next %}
+    <nav class="audit-pagination" aria-label="Audit log pages">
+      {% if previous %}<a href="{{ previous }}">Previous</a>{% endif %}
+      <span>Page {{ page }}</span>
+      {% if next %}<a href="{{ next }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+</main>
+{% include "warning.html" %}
+</body>
+</html>

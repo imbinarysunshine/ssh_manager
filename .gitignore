@@ -1,0 +1,29 @@
+# Private deployment configuration and API credentials
+.env
+.env.*
+!.env.example
+.okta_env
+.okta_log
+.jira_ticket
+.ssh_access_portal.json
+.secrets/
+secrets/
+*.pem
+*.key
+id_rsa
+id_ed25519
+
+# Local build and test output
+target/
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+*.log
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

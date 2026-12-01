@@ -1,0 +1,15 @@
+*
+!lab/
+!lab/Dockerfile
+!lab/start-sftp.sh
+!lab/sshd_config
+!portal/
+!portal/Dockerfile
+!portal/Cargo.toml
+!portal/Cargo.lock
+!portal/src/
+!portal/src/**
+!portal/templates/
+!portal/templates/**
+!portal/static/
+!portal/static/**

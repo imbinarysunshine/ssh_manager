@@ -1,0 +1,51 @@
+services:
+  keygen:
+    build:
+      context: .
+      dockerfile: lab/Dockerfile
+      target: controller
+    command: ["sh", "/workspace/lab/generate-keys.sh"]
+    volumes:
+      - .:/workspace:ro
+      - private-keys:/keys
+      - public-data:/public
+
+  sftp:
+    build:
+      context: .
+      dockerfile: lab/Dockerfile
+      target: server
+    depends_on:
+      keygen:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${SFTP_PORT:-2222}:22"
+    volumes:
+      - public-data:/public
+    healthcheck:
+      test: ["CMD", "ssh-keyscan", "-T", "2", "-t", "ed25519", "localhost"]
+      interval: 2s
+      timeout: 4s
+      retries: 15
+
+  controller:
+    build:
+      context: .
+      dockerfile: lab/Dockerfile
+      target: controller
+    depends_on:
+      sftp:
+        condition: service_healthy
+    working_dir: /workspace
+    environment:
+      ANSIBLE_CONFIG: /workspace/ansible/ansible.cfg
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - .:/workspace:ro
+      - private-keys:/keys:ro
+      - public-data:/public:ro
+    command: ["sh", "/workspace/lab/demo.sh"]
+
+volumes:
+  private-keys:
+  public-data:

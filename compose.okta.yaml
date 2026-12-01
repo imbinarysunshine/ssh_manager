@@ -1,0 +1,14 @@
+services:
+  web:
+    environment:
+      PORTAL_AUTH: okta
+      PORTAL_ORIGIN: ${PORTAL_ORIGIN:-http://localhost:8080}
+      OKTA_ISSUER: ${OKTA_ISSUER:?Set OKTA_ISSUER to your Okta issuer URL}
+      OKTA_CLIENT_ID: ${OKTA_CLIENT_ID:?Set OKTA_CLIENT_ID to the Okta application client ID}
+      OKTA_CLIENT_SECRET_FILE: /run/secrets/okta_client_secret
+    secrets:
+      - okta_client_secret
+
+secrets:
+  okta_client_secret:
+    file: ${OKTA_SECRET_FILE:?Set OKTA_SECRET_FILE to the local file containing the Okta client secret}

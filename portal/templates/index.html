@@ -1,0 +1,163 @@
+{% from 'people_picker.html' import people_picker %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SFTP Access</title>
+  <link rel="stylesheet" href="/static/portal.css">
+  <script defer src="/static/portal.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap top-inner">
+  <a class="brand" href="/">SFTP Access</a>
+  <nav aria-label="Main">{% if role == 'requester' and not request_id %}<a href="#clients">Clients</a>{% elif role == 'security' %}<a href="/keys">Manage Access</a>{% endif %}<a href="/#requests">Requests</a>{% if role == 'security' %}<a href="/#revocations">Offboarding</a><a href="/audit">Audit Log</a>{% endif %}</nav>
+  {% if principal %}
+  <form action="/logout" method="post" class="role">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <span>{{ principal }}</span><button type="submit" class="secondary">Sign out of portal</button>
+  </form>
+  {% else %}
+  <form action="/role" method="post" class="role">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="role">Demo role</label>
+    <select id="role" name="role">
+      <option value="requester" {% if role == 'requester' %}selected{% endif %}>Project operator</option>
+      <option value="security" {% if role == 'security' %}selected{% endif %}>Security administrator</option>
+    </select>
+    <button type="submit" class="secondary">Switch</button>
+  </form>
+  {% endif %}
+</div></header>
+<main class="wrap">
+  <div class="page-title">
+    <h1>{% if request_id %}Access request {{ request_id }}{% else %}{{ 'Request server access' if role == 'requester' else 'Review access requests' }}{% endif %}</h1>
+    {% if not request_id %}<p>{{ user_count }} users across {{ servers|length }} SFTP servers and {{ projects|length }} client projects</p>{% endif %}
+  </div>
+  {% if flash %}<p class="notice" role="status">{{ flash }}</p>{% endif %}
+  {% if ticket %}
+  <section class="panel" aria-labelledby="jira-heading">
+    <h2 id="jira-heading">Jira ticket</h2>
+    <p role="status" {% if ticket.state == 'pending' %}data-jira-status="/request/{{ request_id }}/jira"{% endif %}>
+      {% if ticket.url %}<a href="{{ ticket.url }}">View Jira ticket {{ ticket.key }}</a>
+      {% elif ticket.key %}{{ ticket.key }}
+      {% elif ticket.state == 'pending' %}Creating the Jira ticket…
+      {% else %}Jira delivery needs review. Your access request was saved.{% endif %}
+    </p>
+    {% if ticket.state == 'pending' %}<noscript><a href="/request/{{ request_id }}">Refresh ticket status</a></noscript>{% endif %}
+  </section>
+  {% endif %}
+  {% if not request_id %}
+  {% if role == 'requester' %}
+  <form method="post" action="/proposals" id="proposal">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grid">
+      <fieldset class="panel" id="clients"><legend>Clients</legend>
+        <input type="hidden" name="client" value="">
+        <details id="client-picker" class="client-picker">
+          <summary id="client-trigger">Choose a client</summary>
+          <div class="client-menu">
+            <label for="client-search" class="sr-only">Search clients</label>
+            <input type="search" id="client-search" placeholder="Search clients…" autocomplete="off" spellcheck="false">
+            <div class="client-list">
+            {% for project, group in projects|items %}
+              <button type="button" class="client-row" data-client="{{ project }}" data-servers="server-options-{{ loop.index }}">
+                <span>{{ project }}</span><small>{{ group|length }} {{ 'server' if group|length == 1 else 'servers' }}</small>
+              </button>
+            {% endfor %}
+            </div>
+            <p id="no-clients" class="muted" role="status" hidden>No clients match your search.</p>
+          </div>
+        </details>
+        <section class="client-servers" id="servers" aria-labelledby="server-heading" hidden>
+          <h2 id="server-heading"></h2>
+          <div class="server-options" id="server-options"></div>
+        </section>
+        {% for project, group in projects|items %}
+        <template id="server-options-{{ loop.index }}">
+          {% for server in group %}
+          <label class="option server-row">
+            <input type="checkbox" name="servers" value="{{ server.id }}">
+            <span class="details"><strong>{{ server.name }}</strong><small>{{ server.id }}</small></span>
+            <span class="status {{ 'error' if server.last_error else '' }}">{{ server.status }}</span>
+          </label>
+          {% endfor %}
+        </template>
+        {% endfor %}
+      </fieldset>
+      <fieldset class="panel"><legend>Directory users</legend>
+        {{ people_picker('request-people', 'users', 'request', 'Search for people', true) }}
+      </fieldset>
+    </div>
+    <div class="panel request-form">
+      <label>Change <select name="operation"><option value="add">Add access</option><option value="remove">Remove access</option></select></label>
+      <label>Reason <input name="reason" required maxlength="500" placeholder="Why is this change needed?"></label>
+      <div><button type="submit" disabled>Submit requests</button><small id="selection" aria-live="polite">Select a client to see its servers</small></div>
+    </div>
+  </form>
+  {% else %}
+    <div class="server-summary" id="servers">
+    {% for server in servers %}<div class="panel"><small>{{ server.project }}</small><strong>{{ server.name }}</strong><span>{{ server.grant_count }} grants · {{ server.status }}</span></div>{% endfor %}
+    </div>
+  {% endif %}
+  {% if role == 'security' %}
+  <section class="panel requests" id="revocations">
+    <div class="section-title"><h2>Okta offboarding</h2><a href="/#revocations">Refresh status</a></div>
+    <p class="muted">Target: verify key removal on every managed server within eight hours of the Okta disable.</p>
+    {% if not principal %}<form method="post" action="/okta/disable" class="offboarding-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {{ people_picker('offboarding-person', 'user', 'offboarding', 'Search for a demo directory user', false) }}
+      <button type="submit" class="secondary">Simulate Okta disable</button>
+    </form>{% endif %}
+    {% if revocations %}<div class="table-scroll"><table>
+      <thead><tr><th>User</th><th>Disabled</th><th>Deadline</th><th>Servers verified</th><th>Status</th></tr></thead>
+      <tbody>{% for revocation in revocations %}<tr>
+        <td><strong>{{ revocation.name }}</strong>{% if revocation.event_id %}<small>{{ 'Okta System Log' if revocation.event_source == 'system_log' else 'Test fixture' }} · {{ revocation.event_id }}</small>{% endif %}</td><td>{{ revocation.started }} UTC</td><td>{{ revocation.deadline }} UTC</td>
+        <td>{{ revocation.verified }} / {{ revocation.total }}{% if revocation.outstanding %}<small>Awaiting {{ revocation.outstanding }}</small>{% endif %}{% if revocation.evidence %}<details><summary>Verification times</summary><small style="white-space: pre-line">{{ revocation.evidence }}</small></details>{% endif %}</td>
+        <td><span class="status {{ 'error' if revocation.status in ['Overdue', 'Verified late'] else 'pending' if revocation.status != 'Verified' else '' }}">{{ revocation.status }}</span></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="empty">No Okta disable events.</p>{% endif %}
+  </section>
+  {% endif %}
+  {% endif %}
+  <section class="panel requests" id="requests">
+    <div class="section-title">
+      <h2>{% if request_id %}Requested changes{% else %}{{ 'Approval queue and history' if role == 'security' else 'Request history' }}{% endif %}</h2>
+      {% if request_id %}<a href="/">Back to portal</a>{% else %}<a href="/#requests">Refresh status</a>{% endif %}
+    </div>
+    {% if proposals %}
+    <div class="table-scroll"><table>
+      <thead><tr><th>Change</th><th>Server</th><th>Reason</th><th>Status</th>{% if role == 'security' %}<th>Decision</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for p in proposals %}
+      <tr>
+        <td><strong>{{ 'Add' if p.operation == 'add' else 'Remove' }} · {{ p.user_name }}</strong><small>#{{ p.id }} · {{ p.requester }}</small></td>
+        <td>{{ p.server_name }}<small>{{ p.project }}</small></td>
+        <td class="reason">{{ p.reason }}
+          {% if p.jira_request and not request_id %}<small>
+            <a href="/request/{{ p.jira_request }}">Open request</a> ·
+            {% if p.issue_key and jira_origin %}<a href="{{ jira_origin }}/browse/{{ p.issue_key }}">{{ p.issue_key }}</a>
+            {% elif p.issue_key %}{{ p.issue_key }}
+            {% elif p.jira_state == 'pending' %}Jira ticket queued
+            {% else %}Jira delivery needs review{% endif %}
+          </small>{% endif %}
+        </td>
+        <td>
+          <span class="status {{ p.tone }}">{{ p.label }}</span>
+          {% if p.reviewer %}<small>{{ p.reviewer }}</small>{% endif %}
+        </td>
+        {% if role == 'security' %}<td>{% if p.status == 'pending' %}<form method="post" class="actions">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          {% if p.own %}<small>Another administrator must approve</small>{% else %}<button formaction="/proposals/{{ p.id }}/approved">Approve</button>{% endif %}
+          <button class="secondary" formaction="/proposals/{{ p.id }}/rejected">Reject</button>
+        </form>{% else %}{{ p.decided }} UTC{% endif %}</td>{% endif %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p class="empty">No access requests yet.</p>{% endif %}
+  </section>
+</main>
+{% include "warning.html" %}
+</body>
+</html>

@@ -1,0 +1,27 @@
+services:
+  web:
+    environment:
+      JIRA_ENABLED: '1'
+      JIRA_ORIGIN: ${JIRA_ORIGIN:?Set JIRA_ORIGIN to your Jira Cloud site origin}
+  jira-worker:
+    build: {context: ., dockerfile: portal/Dockerfile, target: web}
+    command: [access-portal, jira-worker]
+    restart: unless-stopped
+    depends_on:
+      seed: {condition: service_completed_successfully}
+    environment:
+      DATABASE_URL: postgresql://portal:portal-lab-only@db/portal
+      JIRA_ORIGIN: ${JIRA_ORIGIN:?Set JIRA_ORIGIN to your Jira Cloud site origin}
+      JIRA_PORTAL_ORIGIN: ${JIRA_PORTAL_ORIGIN:?Set JIRA_PORTAL_ORIGIN to the portal URL reachable by reviewers}
+      JIRA_EMAIL: ${JIRA_EMAIL:?Set JIRA_EMAIL to the Jira integration account email}
+      JIRA_PROJECT_KEY: ${JIRA_PROJECT_KEY:-}
+      JIRA_ISSUE_TYPE_ID: ${JIRA_ISSUE_TYPE_ID:-}
+      JIRA_SERVICE_DESK_ID: ${JIRA_SERVICE_DESK_ID:-}
+      JIRA_REQUEST_TYPE_ID: ${JIRA_REQUEST_TYPE_ID:-}
+      JIRA_TOKEN_FILE: /run/secrets/jira_api_token
+    secrets:
+      - jira_api_token
+
+secrets:
+  jira_api_token:
+    file: ${JIRA_API_TOKEN_FILE:?Set JIRA_API_TOKEN_FILE to the private Jira token file}

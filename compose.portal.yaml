@@ -1,0 +1,83 @@
+name: ssh-access-portal
+x-server: &server
+  build: {context: ., dockerfile: lab/Dockerfile, target: server}
+  depends_on:
+    keygen: {condition: service_completed_successfully}
+  volumes: [public:/public]
+  healthcheck:
+    test: [CMD, ssh-keyscan, -T, '2', -t, ed25519, localhost]
+    interval: 3s
+    timeout: 4s
+    retries: 12
+x-app: &app
+  build: {context: ., dockerfile: portal/Dockerfile, target: web}
+  volumes: [.:/workspace:ro]
+  environment: &db-env
+    DATABASE_URL: postgresql://portal:portal-lab-only@db/portal
+    PYTHONDONTWRITEBYTECODE: '1'
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: portal
+      POSTGRES_PASSWORD: portal-lab-only
+      POSTGRES_DB: portal
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U portal -d portal']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  keygen:
+    build: {context: ., dockerfile: portal/Dockerfile, target: seed}
+    command: [sh, /workspace/lab/generate-keys.sh]
+    volumes: [.:/workspace:ro, keys:/keys, public:/public]
+  seed:
+    <<: *app
+    build: {context: ., dockerfile: portal/Dockerfile, target: seed}
+    command: [python3, -m, portal.seed]
+    volumes: [.:/workspace:ro, public:/public:ro]
+    depends_on:
+      db: {condition: service_healthy}
+      keygen: {condition: service_completed_successfully}
+  atlas-intake:
+    <<: *server
+    environment: {SFTP_HOST_ALIAS: atlas-intake}
+  atlas-delivery:
+    <<: *server
+    environment: {SFTP_HOST_ALIAS: atlas-delivery}
+  beacon-intake:
+    <<: *server
+    environment: {SFTP_HOST_ALIAS: beacon-intake}
+  beacon-archive:
+    <<: *server
+    environment: {SFTP_HOST_ALIAS: beacon-archive}
+  cypress-exchange:
+    <<: *server
+    environment: {SFTP_HOST_ALIAS: cypress-exchange}
+  web:
+    <<: *app
+    command: [access-portal, web]
+    ports: ['127.0.0.1:${PORTAL_PORT:-8080}:8080']
+    depends_on:
+      seed: {condition: service_completed_successfully}
+  worker:
+    <<: *app
+    build: {context: ., dockerfile: portal/Dockerfile, target: worker}
+    command: [access-portal, worker]
+    environment:
+      <<: *db-env
+      ANSIBLE_CONFIG: /workspace/ansible/ansible.cfg
+      ANSIBLE_SSH_ARGS: '-o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5'
+    volumes: [.:/workspace:ro, keys:/keys:ro, public:/public:ro]
+    depends_on:
+      seed: {condition: service_completed_successfully}
+      atlas-intake: {condition: service_healthy}
+      atlas-delivery: {condition: service_healthy}
+      beacon-intake: {condition: service_healthy}
+      beacon-archive: {condition: service_healthy}
+      cypress-exchange: {condition: service_healthy}
+volumes:
+  postgres:
+  keys:
+  public:

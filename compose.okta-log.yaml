@@ -1,0 +1,17 @@
+services:
+  okta-log:
+    build: {context: ., dockerfile: portal/Dockerfile, target: web}
+    command: [access-portal, okta-poll]
+    depends_on:
+      seed: {condition: service_completed_successfully}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://portal:portal-lab-only@db/portal
+      OKTA_ISSUER: ${OKTA_ISSUER:?Set OKTA_ISSUER to your Okta issuer URL}
+      OKTA_LOG_AUTH_SCHEME: ${OKTA_LOG_AUTH_SCHEME:-Bearer}
+      OKTA_LOG_CREDENTIAL_FILE: /run/secrets/okta_log_credential
+    secrets: [okta_log_credential]
+
+secrets:
+  okta_log_credential:
+    file: ${OKTA_LOG_SECRET_FILE:?Set OKTA_LOG_SECRET_FILE to the private System Log token file}

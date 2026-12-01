@@ -1,0 +1,11 @@
+all:
+  children:
+    sftp_servers:
+      hosts:
+        sftp:
+      vars:
+        ansible_user: root
+        ansible_ssh_private_key_file: /keys/admin
+        ansible_python_interpreter: /usr/bin/python3
+        managed_accounts: [project_east, project_west]
+        managed_key_dir: /etc/ssh/authorized_keys

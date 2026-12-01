@@ -1,0 +1,18 @@
+Port 22
+HostKey /etc/ssh/ssh_host_ed25519_key
+UsePAM yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AuthenticationMethods publickey
+PermitRootLogin prohibit-password
+AuthorizedKeysFile /etc/ssh/authorized_keys/%u
+AllowGroups root sftpusers
+DisableForwarding yes
+PermitUserEnvironment no
+Subsystem sftp internal-sftp
+LogLevel VERBOSE
+
+Match Group sftpusers
+    ChrootDirectory /srv/sftp/%u
+    ForceCommand internal-sftp -d /upload
+    PermitTTY no

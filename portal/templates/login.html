@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · SFTP Access</title>
+  <link rel="stylesheet" href="/static/portal.css">
+</head>
+<body>
+<header class="top"><div class="wrap top-inner"><a class="brand" href="/">SFTP Access</a></div></header>
+<main class="wrap login-page">
+  <section class="panel login-panel">
+    <h1>Sign in to SFTP Access</h1>
+    <p class="muted">{% if page_name %}Sign in to continue to {{ page_name }}.{% else %}Use your organization's Okta account to access the portal.{% endif %}</p>
+    <a class="login-button" href="{{ login }}">Sign in with Okta</a>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,42 @@
+---
+- name: Reconcile SFTP authorized keys
+  hosts: sftp_servers
+  gather_facts: false
+  tasks:
+    - name: Require desired state for exactly the managed accounts
+      ansible.builtin.assert:
+        that:
+          - managed_keys is defined
+          - managed_keys is mapping
+          - (managed_keys.keys() | sort) == (managed_accounts | sort)
+
+    - name: Check that each account has a key list
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - item.value is sequence
+          - item.value is not string
+          - item.value is not mapping
+      loop: "{{ managed_keys | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Ensure the managed key directory is root owned
+      ansible.builtin.file:
+        path: "{{ managed_key_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Replace each account's complete authorized key file
+      ansible.builtin.copy:
+        content: "{{ (item.value | unique | sort | join('\n')) ~ ('\n' if item.value else '') }}"
+        dest: "{{ managed_key_dir }}/{{ item.key }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop: "{{ managed_keys | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      diff: false

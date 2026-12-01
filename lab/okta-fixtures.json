@@ -1,0 +1,19 @@
+{
+  "initial": {
+    "active_users": ["alice", "bob"],
+    "groups": {"00g-project": ["alice", "bob"], "00g-support": ["alice"]}
+  },
+  "project-removed": {
+    "active_users": ["alice", "bob"],
+    "groups": {"00g-project": ["bob"], "00g-support": ["alice"]}
+  },
+  "fully-revoked": {
+    "active_users": ["alice", "bob"],
+    "groups": {"00g-project": ["bob"], "00g-support": []}
+  },
+  "all-revoked": {
+    "active_users": [],
+    "groups": {"00g-project": ["alice", "bob"], "00g-support": ["alice"]}
+  },
+  "unavailable": {"available": false}
+}

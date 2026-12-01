@@ -1,0 +1,27 @@
+---
+- name: Verify the deployed authorized key files
+  hosts: sftp_servers
+  gather_facts: false
+  tasks:
+    - name: Read metadata and checksums for managed files
+      ansible.builtin.stat:
+        path: "{{ managed_key_dir }}/{{ item }}"
+        checksum_algorithm: sha256
+      loop: "{{ managed_accounts }}"
+      register: key_files
+
+    - name: Assert ownership, permissions and exact bytes
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+          - item.stat.uid == 0 and item.stat.gid == 0
+          - item.stat.mode == '0644'
+          - item.stat.checksum == (expected_content | hash('sha256'))
+      vars:
+        keys: "{{ managed_keys[item.item] }}"
+        expected_content: "{{ (keys | unique | sort | join('\n')) ~ ('\n' if keys else '') }}"
+      loop: "{{ key_files.results }}"
+      loop_control:
+        label: "{{ item.item }}"

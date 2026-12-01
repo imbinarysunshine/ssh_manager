@@ -1,0 +1,90 @@
+{% from 'people_picker.html' import people_picker %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manage Access · SFTP Access</title>
+  <link rel="stylesheet" href="/static/portal.css">
+  <script defer src="/static/portal.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap top-inner">
+  <a class="brand" href="/">SFTP Access</a>
+  <nav aria-label="Main"><a href="/keys" aria-current="page">Manage Access</a><a href="/#requests">Requests</a><a href="/#revocations">Offboarding</a><a href="/audit">Audit Log</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="page-title">
+    <h1>Manage Access</h1>
+    <p>Public keys read from the managed SFTP accounts. Check each server’s read time before relying on its membership.</p>
+  </div>
+  {% if flash %}<p class="notice" role="status">{{ flash }}</p>{% endif %}
+  <form method="get" action="/keys" class="panel inventory-filter">
+    <label for="server-filter">Server
+      <select id="server-filter" name="server">
+        <option value="">All servers</option>
+        {% for item in choices %}<option value="{{ item.id }}" {% if selected == item.id %}selected{% endif %}>{{ item.project }} · {{ item.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label for="member-filter">Person or fingerprint
+      <input type="search" id="member-filter" name="user" value="{{ search }}" maxlength="120" placeholder="Name, email, or fingerprint">
+    </label>
+    <button type="submit">Filter</button>
+  </form>
+  {% for item in servers %}
+  <section class="panel inventory-server" aria-label="{{ item.server.project }} · {{ item.server.name }}">
+    <div class="section-title">
+      <div><small>{{ item.server.project }}</small><h2>{{ item.server.name }}</h2><small>{{ item.server.id }}</small></div>
+      <form action="/keys/refresh" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="server" value="{{ item.server.id }}">
+        <button type="submit" class="secondary" {% if item.pending %}disabled{% endif %}>{{ 'Read queued' if item.pending else 'Read keys' }}</button>
+      </form>
+    </div>
+    {% if item.failed %}<p class="muted">The last read failed. Any keys shown are from the last successful read.</p>{% endif %}
+    {% if item.checked %}<p class="inventory-time">{{ 'Last read is stale' if item.stale else 'Last successful read' }} · {{ item.checked }} UTC</p>
+    {% else %}<p class="inventory-time">Waiting for the first successful read.</p>{% endif %}
+    {% if item.keys %}
+    <div class="table-scroll"><table>
+      <thead><tr><th>Person</th><th>SFTP account</th><th>Fingerprint</th><th>Observed access</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for key in item.keys %}
+        <tr>
+          <td><strong>{{ key.owner or 'Unregistered key' }}</strong></td><td>{{ key.account }}</td>
+          <td><code class="fingerprint">{{ key.fingerprint }}</code></td>
+          <td><span class="status {{ 'pending' if not key.member or item.stale or item.failed or item.pending else '' }}">{{ 'Last seen' if item.stale or item.failed or item.pending else 'Installed' }}</span>{% if not key.member %}<small>No matching active grant</small>{% endif %}</td>
+          <td>{% if key.member %}
+            <details class="inventory-action"><summary aria-label="Remove access for {{ key.owner }}">− Remove</summary>
+              <form method="post" action="/keys/proposals">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="client" value="{{ item.server.project }}">
+                <input type="hidden" name="servers" value="{{ item.server.id }}">
+                <input type="hidden" name="users" value="{{ key.member }}">
+                <input type="hidden" name="operation" value="remove">
+                <label>Reason for removal <input name="reason" required maxlength="500"></label>
+                <button type="submit">Request removal</button>
+              </form>
+            </details>
+          {% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% elif item.checked %}<p class="empty">{{ 'No installed keys match this filter.' if search else 'No keys were found on the last successful read.' }}</p>{% endif %}
+    <details class="inventory-action inventory-add"><summary>+ Add access</summary>
+      <form method="post" action="/keys/proposals">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="client" value="{{ item.server.project }}">
+        <input type="hidden" name="servers" value="{{ item.server.id }}">
+        <input type="hidden" name="operation" value="add">
+        {{ people_picker('add-people-' ~ item.server.id, 'users', 'registered', 'Search for people', true) }}
+        <label>Reason for access <input name="reason" required maxlength="500"></label>
+        <button type="submit">Request access</button>
+      </form>
+    </details>
+  </section>
+  {% endfor %}
+</main>
+{% include "warning.html" %}
+</body>
+</html>
